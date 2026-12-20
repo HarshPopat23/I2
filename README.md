@@ -29,6 +29,7 @@ The incomplete example returns `clarify`, including missing deletion scope, prot
 | analyze | 0 covered, 1 invalid, 2 clarification required, 3 denied |
 | check | 0 modeled scope matched, 3 blocked, 1 malformed input |
 | tasks / schema | 0 success |
+| compile / compare | 0 completed (including differences), 1 invalid scope or unavailable solver |
 
 ## Ten contracts
 
@@ -86,6 +87,71 @@ All three share the parser; validation, analysis and guarded calls share the
 validator. The MCP
 SDK may already have decoded wire messages; duplicate keys removed elsewhere
 cannot be detected retroactively. See [research evidence and design choices](docs/parser-validator-research.md).
+
+## Optional policy and solver integrations
+
+Install the tested local engines (no cloud account required):
+
+```sh
+python -m pip install -e ".[integrations]"
+i2 compile examples/cleanup-confirmed.json
+i2 compare examples/cleanup-confirmed.json examples/cleanup-confirmed.json
+i2 check examples/cleanup-confirmed.json examples/delete-cache-call.json --cedar
+i2 serve --intent examples/cleanup-confirmed.json --cedar
+```
+
+`compile` exports a Cedar policy and its exact authorized calls. `compare`
+uses Z3 to return one added and one removed request witness when they exist.
+It compares two **covered** intents, not all plausible human interpretations.
+The `--cedar` flag requires the real Cedar authorizer in addition to I2's native
+gate. `--acs-manifest /trusted/policy.yaml` adds a trusted ACS decision policy
+to either `check` or `serve`; see the [local Rego example](examples/acs/repository-policy.yaml).
+The sample restricts deletion to the example/demo feature branch (so it blocks
+the maintenance-branch cleanup example). Only an unqualified allow is accepted;
+I2 does not apply transformations. The compiled export contains the original
+call arguments, which may be sensitive; treat it as trusted configuration.
+Use separate extras `[solver]`, `[cedar]`, `[acs]`, or `[approval]` if needed.
+
+### Optional signed approval
+
+An external trusted signer may sign the canonical versioned payload with an
+Ed25519 key. For a local demonstration only, generate a key outside the agent's
+workspace, then sign the exact reviewed intent. The following example creates
+an ephemeral demonstration key and expiry; real deployments must provision and
+protect their own keys.
+
+```python
+import json
+import time
+from pathlib import Path
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from i2.integrations import approval_payload
+from i2.parser import read_json
+from i2.policy import canonical
+
+intent = read_json("examples/cleanup-confirmed.json")
+key = Ed25519PrivateKey.generate()
+expiry = int(time.time()) + 300
+# Write these files into an operator-controlled directory in real use.
+Path("approval-key.json").write_text(json.dumps(key.public_key().public_bytes_raw().hex()))
+Path("approval.json").write_text(json.dumps({
+    "expires_at": expiry,
+    "signature": key.sign(canonical(approval_payload(intent, expiry))).hex(),
+}))
+```
+
+```sh
+i2 check examples/cleanup-confirmed.json examples/delete-cache-call.json --approval approval.json --approval-key approval-key.json
+```
+
+If approval mode is configured, missing/invalid signatures and expired
+approvals fail closed. This is local cryptographic verification, not
+authenticated human approval, durable replay prevention or a resource-state
+oracle. Do not expose trusted intent, keys or manifests to agent writes.
+
+See [integration evidence and limitations](docs/integration-evidence.md).
+Run `python -m unittest discover -v` with all integration extras to exercise
+the real engines; without extras, optional engine tests are skipped.
 
 ## MCP integration
 

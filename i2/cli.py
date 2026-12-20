@@ -2,7 +2,9 @@
 import argparse
 import json
 import sys
-from .engine import CONTRACTS, analyze, check_call
+from .engine import CONTRACTS, analyze
+from .integrations import build_guards, guarded_check
+from .policy import compile_cedar, compare_scopes
 from .parser import read_json
 from .validator import validate_intent
 
@@ -26,6 +28,16 @@ def main(argv=None):
     serve.add_argument("--intent", required=True)
     serve.add_argument("--upstream", nargs=argparse.REMAINDER,
                        help="optional trusted stdio server command and arguments (must be last)")
+    compile_cmd = sub.add_parser("compile", help="compile covered intent to Cedar")
+    compile_cmd.add_argument("intent")
+    compare = sub.add_parser("compare", help="find finite authorization differences using Z3")
+    compare.add_argument("before")
+    compare.add_argument("after")
+    for command in (check, serve):
+        command.add_argument("--cedar", action="store_true", help="require compiled Cedar policy")
+        command.add_argument("--acs-manifest", help="trusted operator ACS manifest")
+        command.add_argument("--approval", help="signed approval envelope JSON file")
+        command.add_argument("--approval-key", help="trusted Ed25519 public key JSON file")
     args = parser.parse_args(argv)
     try:
         if args.command == "tasks":
@@ -39,11 +51,18 @@ def main(argv=None):
             result = validate_intent(read_json(args.intent))
         elif args.command == "analyze":
             result = analyze(read_json(args.intent))
+        elif args.command == "compile":
+            result = compile_cedar(read_json(args.intent))
+        elif args.command == "compare":
+            result = compare_scopes(read_json(args.before), read_json(args.after))
         elif args.command == "check":
             call = read_json(args.call)
             if not isinstance(call, dict) or set(call) != {"name", "arguments"}:
                 raise ValueError("call must contain exactly name and arguments")
-            result = check_call(read_json(args.intent), call["name"], call["arguments"])
+            intent = read_json(args.intent)
+            guards = build_guards(intent, cedar=args.cedar, acs_manifest=args.acs_manifest,
+                                  approval=args.approval, approval_key=args.approval_key)
+            result = guarded_check(intent, call["name"], call["arguments"], guards)
         else:
             from .mcp_server import create_server
             intent = read_json(args.intent)
@@ -51,7 +70,9 @@ def main(argv=None):
                 raise ValueError("Invalid trusted intent; use i2 analyze for details")
             if args.upstream == []:
                 raise ValueError("--upstream needs a command")
-            create_server(intent, args.upstream).run(transport="stdio")
+            guards = build_guards(intent, cedar=args.cedar, acs_manifest=args.acs_manifest,
+                                  approval=args.approval, approval_key=args.approval_key)
+            create_server(intent, args.upstream, guards=guards).run(transport="stdio")
             return 0
         print(json.dumps(result, indent=2))
         if args.command == "validate":

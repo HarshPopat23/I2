@@ -11,10 +11,11 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.server.fastmcp import FastMCP
 
-from .engine import CONTRACTS, analyze, check_call
+from .engine import CONTRACTS, analyze
+from .integrations import guarded_check
 
 
-def create_server(intent, upstream=None):
+def create_server(intent, upstream=None, *, guards=()):
     # Snapshot operator-provided configuration; remote calls cannot update it.
     trusted = deepcopy(intent)
     command = tuple(upstream or ())
@@ -30,7 +31,7 @@ def create_server(intent, upstream=None):
     @server.tool()
     async def guarded_github_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         """Check a GitHub MCP call against operator-confirmed intent; optionally forward it."""
-        result = check_call(trusted, name, arguments)
+        result = guarded_check(trusted, name, arguments, guards)
         result["execution"] = "not_executed"
         if result["decision"] != "allow" or not command:
             return result
@@ -70,6 +71,10 @@ def create_server(intent, upstream=None):
                         Draft202012Validator.check_schema(matched.inputSchema)
                         if not Draft202012Validator(matched.inputSchema, registry=Registry()).is_valid(arguments):
                             return {**result, "decision": "block", "reason": "upstream_schema_mismatch"}
+                        # Recheck time-sensitive approval immediately before dispatch.
+                        for guard_name, guard in guards:
+                            if guard_name == "approval" and not guard.current():
+                                return {**result, "decision": "block", "reason": "approval_denied"}
                         if write:
                             attempted_writes.add(key)
                         # Once dispatched, a transport failure does not prove the write failed.
