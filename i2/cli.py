@@ -11,6 +11,7 @@ from .clarification import plan_clarifications, plan_scope_clarifications
 from .conditional import CONTEXT_SCHEMA, analyze_conditional, context_template, validate_context
 from .integrations import build_guards, guarded_check
 from .policy import compile_cedar, compare_scopes
+from .provenance import ProvenanceGuard, audit_record, initialize_store, prepare_payload
 from .parser import read_json
 from .validator import validate_intent
 from .intent import INTENT_SCHEMA, normalize_intent
@@ -75,15 +76,50 @@ def main(argv=None):
     compare = sub.add_parser("compare", help="find finite authorization differences using Z3")
     compare.add_argument("before")
     compare.add_argument("after")
-    for command in (check, serve):
+    init_store = sub.add_parser("approval-init-store", help="explicitly initialize a new approval replay ledger")
+    init_store.add_argument("store")
+    audit = sub.add_parser("approval-audit", help="inspect one durable dispatch reservation")
+    audit.add_argument("store")
+    audit.add_argument("nonce")
+    payload = sub.add_parser("approval-payload", help="prepare an unsigned exact-call approval payload")
+    payload.add_argument("intent")
+    payload.add_argument("call")
+    payload.add_argument("--key-id", required=True)
+    payload.add_argument("--ttl", type=int, default=300)
+    for command in (check, serve, payload):
+        command.add_argument("--approval-trust", required=command is payload, help="operator-owned enrolled key registry")
+        command.add_argument("--approval-store", required=command is payload, help="existing durable replay ledger")
+        command.add_argument("--resource-version", required=command is payload, help="trusted reviewed state assertion")
+        if command is payload:
+            command.add_argument("--conditional-context", required=True)
+            continue
+        command.add_argument("--provenance", help="signed v2 exact-call approval envelope")
         command.add_argument("--conditional-context", help="require conditional coverage using trusted operator context")
         command.add_argument("--cedar", action="store_true", help="require compiled Cedar policy")
         command.add_argument("--acs-manifest", help="trusted operator ACS manifest")
         command.add_argument("--approval", help="signed approval envelope JSON file")
         command.add_argument("--approval-key", help="trusted Ed25519 public key JSON file")
     args = parser.parse_args(argv)
+    def provenance_guards(intent, context, guards):
+        options = (args.provenance, args.approval_trust, args.approval_store, args.resource_version)
+        if any(value is not None for value in options):
+            if not all(options) or context is None or args.approval or args.approval_key:
+                raise ValueError("Provenance requires envelope, trust, store, resource version and context; no legacy approval")
+            return (*guards, ("provenance", ProvenanceGuard(intent, read_json(args.provenance), context,
+                    trust_path=args.approval_trust, store_path=args.approval_store,
+                    resource_version=args.resource_version)))
+        return guards
     try:
-        if args.command == "tasks":
+        if args.command == "approval-init-store":
+            result = initialize_store(args.store)
+        elif args.command == "approval-audit":
+            result = audit_record(args.store, args.nonce)
+        elif args.command == "approval-payload":
+            result = prepare_payload(read_json(args.intent), read_json(args.call),
+                                     _operator_context(args.conditional_context),
+                                     trust_path=args.approval_trust, store_path=args.approval_store,
+                                     key_id=args.key_id, resource_version=args.resource_version, ttl=args.ttl)
+        elif args.command == "tasks":
             result = {key: contract["description"] for key, contract in CONTRACTS.items()}
         elif args.command == "schema":
             result = CONTRACTS[args.task]["schema"]
@@ -142,6 +178,7 @@ def main(argv=None):
                 context = _operator_context(args.conditional_context)
                 guards = build_guards(intent, cedar=args.cedar, acs_manifest=args.acs_manifest,
                                       approval=args.approval, approval_key=args.approval_key)
+                guards = provenance_guards(intent, context, guards)
                 result = guarded_check(intent, call["name"], call["arguments"], guards,
                                        conditional_context=context)
         else:
@@ -154,6 +191,7 @@ def main(argv=None):
             guards = build_guards(intent, cedar=args.cedar, acs_manifest=args.acs_manifest,
                                   approval=args.approval, approval_key=args.approval_key)
             context = _operator_context(args.conditional_context)
+            guards = provenance_guards(intent, context, guards)
             create_server(intent, args.upstream, guards=guards, conditional_context=context).run(transport="stdio")
             return 0
         print(json.dumps(result, sort_keys=True, separators=(",", ":")) if args.command == "normalize"

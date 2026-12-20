@@ -442,3 +442,22 @@ unobserved repository-state constraints. The full benchmark therefore exits 2
 (mismatch/error), while the modeled stratum exits 0; invalid input exits 1.
 Supply a custom JSON corpus as an optional argument.
 See [research, methodology and limitations](docs/intent-benchmark-research.md).
+
+### Exact-call approval provenance (opt-in v2)
+
+Use the existing `[approval]` extra. `i2 approval-init-store` explicitly
+creates a durable replay ledger; `i2 approval-payload` prepares a short-lived
+unsigned exact-call payload for independent review and signing. Configure
+`check` or `serve` with `--provenance`, `--approval-trust`,
+`--approval-store`, `--resource-version` and `--conditional-context`.
+The enrolled approver's key must be permitted for the exact task and repository.
+Preview never consumes the nonce; the MCP gateway atomically reserves it
+after upstream schema validation and before dispatch, including for reads.
+`i2 approval-audit STORE NONCE` returns the signed reservation proof, not
+proof of a successful GitHub action. No nonce is refunded after reservation.
+
+This opt-in mode is a production-oriented primitive, not a complete identity
+provider or live resource-state oracle. Keep the registry, keys, database
+and configuration outside agent control; use the same durable local ledger
+across restarts. Legacy approvals remain supported but cannot be mixed with
+the v2 configuration. See [research, setup and threat model](docs/approval-provenance-research.md).
