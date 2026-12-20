@@ -3,6 +3,7 @@ import argparse
 import json
 import sys
 from .engine import CONTRACTS, analyze
+from .effects import analyze_effects
 from .integrations import build_guards, guarded_check
 from .policy import compile_cedar, compare_scopes
 from .parser import read_json
@@ -25,6 +26,8 @@ def main(argv=None):
     validation.add_argument("intent")
     analysis = sub.add_parser("analyze", help="analyze structured intent")
     analysis.add_argument("intent")
+    effects = sub.add_parser("effects", help="preview modeled GitHub tool effects without authorization")
+    effects.add_argument("call")
     check = sub.add_parser("check", help="check a proposed MCP tool call")
     check.add_argument("intent")
     check.add_argument("call")
@@ -63,14 +66,17 @@ def main(argv=None):
             result = compile_cedar(read_json(args.intent))
         elif args.command == "compare":
             result = compare_scopes(read_json(args.before), read_json(args.after))
-        elif args.command == "check":
+        elif args.command in ("effects", "check"):
             call = read_json(args.call)
             if not isinstance(call, dict) or set(call) != {"name", "arguments"}:
                 raise ValueError("call must contain exactly name and arguments")
-            intent = read_json(args.intent)
-            guards = build_guards(intent, cedar=args.cedar, acs_manifest=args.acs_manifest,
-                                  approval=args.approval, approval_key=args.approval_key)
-            result = guarded_check(intent, call["name"], call["arguments"], guards)
+            if args.command == "effects":
+                result = analyze_effects(call["name"], call["arguments"])
+            else:
+                intent = read_json(args.intent)
+                guards = build_guards(intent, cedar=args.cedar, acs_manifest=args.acs_manifest,
+                                      approval=args.approval, approval_key=args.approval_key)
+                result = guarded_check(intent, call["name"], call["arguments"], guards)
         else:
             from .mcp_server import create_server
             intent = read_json(args.intent)
@@ -88,6 +94,8 @@ def main(argv=None):
             return {"valid": 0, "incomplete": 2, "invalid": 1}[result["status"]]
         if args.command == "analyze":
             return {"covered": 0, "clarify": 2, "denied": 3, "invalid": 1}[result["status"]]
+        if args.command == "effects":
+            return {"modeled": 0, "invalid": 1, "unsupported": 2}[result["status"]]
         if args.command == "check":
             return 0 if result["decision"] == "allow" else 3
         return 0

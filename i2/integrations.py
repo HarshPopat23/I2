@@ -4,6 +4,7 @@ import time
 from uuid import uuid4
 
 from .engine import CONTRACTS, check_call
+from .effects import analyze_effects
 from .parser import read_json
 from .policy import canonical, compile_scope, digest, CedarGuard
 
@@ -88,6 +89,7 @@ def build_guards(intent, *, cedar=False, acs_manifest=None, approval=None, appro
 
 def guarded_check(intent, tool, arguments, guards=()):
     result = check_call(intent, tool, arguments)
+    result["effects"] = analyze_effects(tool, arguments)
     if result["decision"] != "allow":
         return result
     for name, guard in guards:
