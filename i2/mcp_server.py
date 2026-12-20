@@ -15,9 +15,10 @@ from .engine import CONTRACTS, analyze
 from .integrations import guarded_check
 
 
-def create_server(intent, upstream=None, *, guards=()):
+def create_server(intent, upstream=None, *, guards=(), conditional_context=None):
     # Snapshot operator-provided configuration; remote calls cannot update it.
     trusted = deepcopy(intent)
+    context = deepcopy(conditional_context)
     command = tuple(upstream or ())
     server = FastMCP("i2-intent-coverage")
     attempted_writes = set()
@@ -31,7 +32,7 @@ def create_server(intent, upstream=None, *, guards=()):
     @server.tool()
     async def guarded_github_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         """Check a GitHub MCP call against operator-confirmed intent; optionally forward it."""
-        result = guarded_check(trusted, name, arguments, guards)
+        result = guarded_check(trusted, name, arguments, guards, conditional_context=context)
         result["execution"] = "not_executed"
         if result["decision"] != "allow" or not command:
             return result

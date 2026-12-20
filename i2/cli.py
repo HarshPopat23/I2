@@ -4,11 +4,20 @@ import json
 import sys
 from .engine import CONTRACTS, analyze
 from .effects import analyze_effects
+from .conditional import CONTEXT_SCHEMA, analyze_conditional, context_template, validate_context
 from .integrations import build_guards, guarded_check
 from .policy import compile_cedar, compare_scopes
 from .parser import read_json
 from .validator import validate_intent
 from .intent import INTENT_SCHEMA, normalize_intent
+
+
+def _operator_context(path):
+    if path is None:
+        return None
+    context = read_json(path)
+    validate_context(context)
+    return context
 
 
 def main(argv=None):
@@ -28,6 +37,12 @@ def main(argv=None):
     analysis.add_argument("intent")
     effects = sub.add_parser("effects", help="preview modeled GitHub tool effects without authorization")
     effects.add_argument("call")
+    conditional = sub.add_parser("conditional", help="analyze conditional intent coverage for a proposed call")
+    conditional.add_argument("call")
+    conditional.add_argument("--context", help="operator-provided conditional context")
+    template = sub.add_parser("conditional-context", help="emit an unconfirmed exact-call context template")
+    template.add_argument("call")
+    sub.add_parser("conditional-schema", help="print the conditional context JSON Schema")
     check = sub.add_parser("check", help="check a proposed MCP tool call")
     check.add_argument("intent")
     check.add_argument("call")
@@ -41,6 +56,7 @@ def main(argv=None):
     compare.add_argument("before")
     compare.add_argument("after")
     for command in (check, serve):
+        command.add_argument("--conditional-context", help="require conditional coverage using trusted operator context")
         command.add_argument("--cedar", action="store_true", help="require compiled Cedar policy")
         command.add_argument("--acs-manifest", help="trusted operator ACS manifest")
         command.add_argument("--approval", help="signed approval envelope JSON file")
@@ -55,6 +71,8 @@ def main(argv=None):
             result = INTENT_SCHEMA
         elif args.command == "normalize":
             result = normalize_intent(read_json(args.intent))
+        elif args.command == "conditional-schema":
+            result = CONTEXT_SCHEMA
         elif args.command == "parse":
             read_json(args.intent)
             result = {"status": "parsed"}
@@ -66,17 +84,24 @@ def main(argv=None):
             result = compile_cedar(read_json(args.intent))
         elif args.command == "compare":
             result = compare_scopes(read_json(args.before), read_json(args.after))
-        elif args.command in ("effects", "check"):
+        elif args.command in ("effects", "conditional", "conditional-context", "check"):
             call = read_json(args.call)
             if not isinstance(call, dict) or set(call) != {"name", "arguments"}:
                 raise ValueError("call must contain exactly name and arguments")
             if args.command == "effects":
                 result = analyze_effects(call["name"], call["arguments"])
+            elif args.command == "conditional-context":
+                result = context_template(call["name"], call["arguments"])
+            elif args.command == "conditional":
+                result = (analyze_conditional(call["name"], call["arguments"], read_json(args.context))
+                          if args.context is not None else analyze_conditional(call["name"], call["arguments"]))
             else:
                 intent = read_json(args.intent)
+                context = _operator_context(args.conditional_context)
                 guards = build_guards(intent, cedar=args.cedar, acs_manifest=args.acs_manifest,
                                       approval=args.approval, approval_key=args.approval_key)
-                result = guarded_check(intent, call["name"], call["arguments"], guards)
+                result = guarded_check(intent, call["name"], call["arguments"], guards,
+                                       conditional_context=context)
         else:
             from .mcp_server import create_server
             intent = read_json(args.intent)
@@ -86,7 +111,8 @@ def main(argv=None):
                 raise ValueError("--upstream needs a command")
             guards = build_guards(intent, cedar=args.cedar, acs_manifest=args.acs_manifest,
                                   approval=args.approval, approval_key=args.approval_key)
-            create_server(intent, args.upstream, guards=guards).run(transport="stdio")
+            context = _operator_context(args.conditional_context)
+            create_server(intent, args.upstream, guards=guards, conditional_context=context).run(transport="stdio")
             return 0
         print(json.dumps(result, sort_keys=True, separators=(",", ":")) if args.command == "normalize"
               else json.dumps(result, indent=2))
@@ -96,6 +122,8 @@ def main(argv=None):
             return {"covered": 0, "clarify": 2, "denied": 3, "invalid": 1}[result["status"]]
         if args.command == "effects":
             return {"modeled": 0, "invalid": 1, "unsupported": 2}[result["status"]]
+        if args.command == "conditional":
+            return {"covered": 0, "invalid": 1, "clarify": 2, "unsupported": 2, "denied": 3}[result["status"]]
         if args.command == "check":
             return 0 if result["decision"] == "allow" else 3
         return 0
