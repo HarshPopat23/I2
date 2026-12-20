@@ -4,6 +4,7 @@ import json
 import sys
 from .engine import CONTRACTS, analyze
 from .effects import analyze_effects
+from .benchmark import BENCHMARK_SCHEMA, load_default_corpus, run_benchmark
 from .discovery import DISCOVERY_SCHEMA, discover_constraints
 from .ambiguity import AMBIGUITY_SCHEMA, analyze_ambiguity
 from .clarification import plan_clarifications, plan_scope_clarifications
@@ -58,6 +59,10 @@ def main(argv=None):
     discovery = sub.add_parser("discover", help="mine candidate unmodeled constraints from labeled contrasts")
     discovery.add_argument("evidence")
     sub.add_parser("discovery-schema", help="print the independent discovery evidence schema")
+    benchmark = sub.add_parser("benchmark", help="score a versioned offline intent coverage corpus")
+    benchmark.add_argument("corpus", nargs="?", help="optional custom benchmark JSON")
+    benchmark.add_argument("--stratum", choices=("all", "modeled", "challenge"), default="all")
+    sub.add_parser("benchmark-schema", help="print the benchmark corpus JSON Schema")
     check = sub.add_parser("check", help="check a proposed MCP tool call")
     check.add_argument("intent")
     check.add_argument("call")
@@ -105,6 +110,11 @@ def main(argv=None):
             result = DISCOVERY_SCHEMA
         elif args.command == "discover":
             result = discover_constraints(read_json(args.evidence))
+        elif args.command == "benchmark-schema":
+            result = BENCHMARK_SCHEMA
+        elif args.command == "benchmark":
+            result = run_benchmark(read_json(args.corpus) if args.corpus else load_default_corpus(),
+                                   stratum=args.stratum)
         elif args.command == "parse":
             read_json(args.intent)
             result = {"status": "parsed"}
@@ -165,6 +175,8 @@ def main(argv=None):
             return {"equivalent": 0, "ambiguous": 2, "inconclusive": 3}[result["status"]]
         if args.command == "discover":
             return {"no_new_candidate": 0, "findings": 2, "blocked": 3, "inconclusive": 3}[result["status"]]
+        if args.command == "benchmark":
+            return 2 if result["summary"]["failed"] or result["summary"]["errors"] else 0
         if args.command == "check":
             return 0 if result["decision"] == "allow" else 3
         return 0
