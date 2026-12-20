@@ -3,6 +3,7 @@ import hashlib
 import json
 
 from .engine import CONTRACTS, analyze, check_call
+from .intent import project_intent
 from .parser import check_json_value
 
 MAX_CALLS = 256
@@ -23,7 +24,7 @@ def compile_scope(intent):
     if analyze(intent)["status"] != "covered":
         raise ValueError("Only completely covered intent can be compiled")
     contract = CONTRACTS[intent["task"]]
-    confirmed = intent["confirmed"]
+    confirmed = project_intent(intent)["confirmed"]
     args = {arg: confirmed[field] for arg, field in contract["bindings"].items()}
     args.update(contract["fixed"])
     paths = confirmed["allowed_paths"] if intent["task"] == "clean_repository" else [None]

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "task": "review_pr",
+  "constraints": {
+    "owner": [{"state": "confirmed", "value": "example", "provenance": {"source": "operator"}}],
+    "repo": [{"state": "confirmed", "value": "demo", "provenance": {"source": "operator"}}],
+    "pullNumber": [
+      {"state": "confirmed", "value": 7, "provenance": {"source": "operator", "reference": "request-1"}},
+      {"state": "confirmed", "value": 9, "provenance": {"source": "operator", "reference": "request-2"}}
+    ]
+  }
+}

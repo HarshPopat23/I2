@@ -7,6 +7,7 @@ from .integrations import build_guards, guarded_check
 from .policy import compile_cedar, compare_scopes
 from .parser import read_json
 from .validator import validate_intent
+from .intent import INTENT_SCHEMA, normalize_intent
 
 
 def main(argv=None):
@@ -15,6 +16,9 @@ def main(argv=None):
     sub.add_parser("tasks", help="list modeled GitHub tasks")
     schema = sub.add_parser("schema", help="print a task's confirmed-intent JSON Schema")
     schema.add_argument("task", choices=sorted(CONTRACTS))
+    sub.add_parser("intent-schema", help="print the versioned claim envelope JSON Schema")
+    normalize = sub.add_parser("normalize", help="emit a deterministic versioned intent document")
+    normalize.add_argument("intent")
     syntax = sub.add_parser("parse", help="check JSON syntax and parser limits only")
     syntax.add_argument("intent")
     validation = sub.add_parser("validate", help="validate structured intent without authorizing")
@@ -44,6 +48,10 @@ def main(argv=None):
             result = {key: contract["description"] for key, contract in CONTRACTS.items()}
         elif args.command == "schema":
             result = CONTRACTS[args.task]["schema"]
+        elif args.command == "intent-schema":
+            result = INTENT_SCHEMA
+        elif args.command == "normalize":
+            result = normalize_intent(read_json(args.intent))
         elif args.command == "parse":
             read_json(args.intent)
             result = {"status": "parsed"}
@@ -74,7 +82,8 @@ def main(argv=None):
                                   approval=args.approval, approval_key=args.approval_key)
             create_server(intent, args.upstream, guards=guards).run(transport="stdio")
             return 0
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, sort_keys=True, separators=(",", ":")) if args.command == "normalize"
+              else json.dumps(result, indent=2))
         if args.command == "validate":
             return {"valid": 0, "incomplete": 2, "invalid": 1}[result["status"]]
         if args.command == "analyze":

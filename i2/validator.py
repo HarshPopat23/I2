@@ -54,7 +54,7 @@ def _issue(code, path, field=None):
     return result
 
 
-def validate_intent(intent):
+def _validate_legacy(intent):
     """Validate structure without granting authorization or inventing values.
 
     Missing top-level task dimensions are incomplete, not malformed. Invalid
@@ -108,3 +108,11 @@ def validate_intent(intent):
     result["status"] = ("invalid" if result["issues"] else
                         "incomplete" if result["missing"] else "valid")
     return result
+
+
+def validate_intent(intent):
+    """Validate either legacy intent or the versioned claim representation."""
+    from .intent import is_versioned, validate_versioned
+    if is_versioned(intent):
+        return validate_versioned(intent)
+    return _validate_legacy(intent)
