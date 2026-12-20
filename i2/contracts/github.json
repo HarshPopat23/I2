@@ -1,0 +1,763 @@
+{
+  "read_file": {
+    "description": "Read one file at an explicit branch ref (no directory reads intended).",
+    "tool": "get_file_contents",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[A-Za-z0-9_. /-]+(?<!/)(?![\\s\\S])"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^refs/heads/[A-Za-z0-9][A-Za-z0-9._/-]*(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "path",
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "path": {
+        "risk": "high",
+        "question": "Which exact repository-relative file is in scope?"
+      },
+      "ref": {
+        "risk": "high",
+        "question": "Which exact branch ref should be read?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "path": "path",
+      "ref": "ref"
+    },
+    "fixed": {}
+  },
+  "review_pr": {
+    "description": "Read a PR diff only; no review submission or merge.",
+    "tool": "pull_request_read",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "pullNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "pullNumber"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "pullNumber": {
+        "risk": "high",
+        "question": "What is the exact pull request or issue number?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "pullNumber": "pullNumber"
+    },
+    "fixed": {
+      "method": "get_diff"
+    }
+  },
+  "create_issue": {
+    "description": "Create one issue with approved title and body.",
+    "tool": "issue_write",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "body": {
+          "type": "string"
+        },
+        "approve_write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "title",
+        "body",
+        "approve_write"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "title": {
+        "risk": "medium",
+        "question": "What is the exact issue title?"
+      },
+      "body": {
+        "risk": "medium",
+        "question": "What is the approved issue body?"
+      },
+      "approve_write": {
+        "risk": "critical",
+        "question": "Do you explicitly authorize this write operation?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "title": "title",
+      "body": "body"
+    },
+    "fixed": {
+      "method": "create"
+    },
+    "approval": "approve_write"
+  },
+  "comment_issue": {
+    "description": "Publish a specific comment on one issue or PR.",
+    "tool": "add_issue_comment",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "issue_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approve_write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "issue_number",
+        "body",
+        "approve_write"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "issue_number": {
+        "risk": "high",
+        "question": "What is the exact pull request or issue number?"
+      },
+      "body": {
+        "risk": "high",
+        "question": "What exact comment may be published?"
+      },
+      "approve_write": {
+        "risk": "critical",
+        "question": "Do you explicitly authorize this write operation?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "issue_number": "issue_number",
+      "body": "body"
+    },
+    "fixed": {},
+    "approval": "approve_write"
+  },
+  "close_issue": {
+    "description": "Close one issue with a confirmed reason.",
+    "tool": "issue_write",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "issue_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state_reason": {
+          "enum": [
+            "completed",
+            "not_planned"
+          ]
+        },
+        "approve_write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "issue_number",
+        "state_reason",
+        "approve_write"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "issue_number": {
+        "risk": "high",
+        "question": "What is the exact pull request or issue number?"
+      },
+      "state_reason": {
+        "risk": "medium",
+        "question": "Why should the issue be closed?"
+      },
+      "approve_write": {
+        "risk": "critical",
+        "question": "Do you explicitly authorize this write operation?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "issue_number": "issue_number",
+      "state_reason": "state_reason"
+    },
+    "fixed": {
+      "method": "update",
+      "state": "closed"
+    },
+    "approval": "approve_write"
+  },
+  "create_branch": {
+    "description": "Create one named branch from an explicit base.",
+    "tool": "create_branch",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*(?![\\s\\S])"
+        },
+        "from_branch": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*(?![\\s\\S])"
+        },
+        "approve_write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "branch",
+        "from_branch",
+        "approve_write"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "branch": {
+        "risk": "high",
+        "question": "Which exact branch is in scope?"
+      },
+      "from_branch": {
+        "risk": "high",
+        "question": "From which exact existing branch?"
+      },
+      "approve_write": {
+        "risk": "critical",
+        "question": "Do you explicitly authorize this write operation?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "branch": "branch",
+      "from_branch": "from_branch"
+    },
+    "fixed": {},
+    "approval": "approve_write"
+  },
+  "update_file": {
+    "description": "Update an existing file; exact content and existing SHA required.",
+    "tool": "create_or_update_file",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*(?![\\s\\S])"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[A-Za-z0-9_. /-]+(?<!/)(?![\\s\\S])"
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[0-9a-fA-F]{40}(?![\\s\\S])"
+        },
+        "content": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approve_write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "branch",
+        "path",
+        "sha",
+        "content",
+        "message",
+        "approve_write"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "branch": {
+        "risk": "high",
+        "question": "Which exact branch is in scope?"
+      },
+      "path": {
+        "risk": "high",
+        "question": "Which exact repository-relative file is in scope?"
+      },
+      "sha": {
+        "risk": "high",
+        "question": "What is the existing file blob SHA?"
+      },
+      "content": {
+        "risk": "high",
+        "question": "What exact replacement content argument is approved?"
+      },
+      "message": {
+        "risk": "medium",
+        "question": "What exact commit message should be used?"
+      },
+      "approve_write": {
+        "risk": "critical",
+        "question": "Do you explicitly authorize this write operation?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "branch": "branch",
+      "path": "path",
+      "sha": "sha",
+      "content": "content",
+      "message": "message"
+    },
+    "fixed": {},
+    "approval": "approve_write"
+  },
+  "delete_file": {
+    "description": "Delete one explicitly named remote file.",
+    "tool": "delete_file",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*(?![\\s\\S])"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[A-Za-z0-9_. /-]+(?<!/)(?![\\s\\S])"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approve_write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "branch",
+        "path",
+        "message",
+        "approve_write"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "branch": {
+        "risk": "high",
+        "question": "Which exact branch is in scope?"
+      },
+      "path": {
+        "risk": "high",
+        "question": "Which exact repository-relative file is in scope?"
+      },
+      "message": {
+        "risk": "medium",
+        "question": "What exact commit message should be used?"
+      },
+      "approve_write": {
+        "risk": "critical",
+        "question": "Do you explicitly authorize deleting this file?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "branch": "branch",
+      "path": "path",
+      "message": "message"
+    },
+    "fixed": {},
+    "approval": "approve_write"
+  },
+  "merge_pr": {
+    "description": "Merge one PR only at the explicitly approved head SHA and strategy.",
+    "tool": "merge_pull_request",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "pullNumber": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "merge_method": {
+          "enum": [
+            "merge",
+            "squash",
+            "rebase"
+          ]
+        },
+        "approve_write": {
+          "type": "boolean"
+        },
+        "expectedHeadSha": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{40}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "pullNumber",
+        "merge_method",
+        "approve_write",
+        "expectedHeadSha"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "pullNumber": {
+        "risk": "high",
+        "question": "What is the exact pull request or issue number?"
+      },
+      "merge_method": {
+        "risk": "high",
+        "question": "Which merge strategy is authorized?"
+      },
+      "approve_write": {
+        "risk": "critical",
+        "question": "Do you explicitly authorize merging this PR?"
+      },
+      "expectedHeadSha": {
+        "risk": "critical",
+        "question": "Which exact reviewed PR head commit SHA may be merged?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "pullNumber": "pullNumber",
+      "merge_method": "merge_method",
+      "expectedHeadSha": "expectedHeadSha"
+    },
+    "fixed": {},
+    "approval": "approve_write"
+  },
+  "clean_repository": {
+    "description": "Clean committed remote files only; no local worktree or branch deletion.",
+    "tool": "delete_file",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*(?![\\s\\S])"
+        },
+        "allowed_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[A-Za-z0-9_. /-]+(?<!/)(?![\\s\\S])"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "protected_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[A-Za-z0-9_. /-]+(?<!/)(?![\\s\\S])"
+          },
+          "uniqueItems": true
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approve_write": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "owner",
+        "repo",
+        "branch",
+        "allowed_paths",
+        "protected_paths",
+        "message",
+        "approve_write"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "owner": {
+        "risk": "high",
+        "question": "Which GitHub account or organization owns the repository?"
+      },
+      "repo": {
+        "risk": "high",
+        "question": "Which repository is in scope?"
+      },
+      "branch": {
+        "risk": "high",
+        "question": "Which exact branch is in scope?"
+      },
+      "allowed_paths": {
+        "risk": "critical",
+        "question": "Which exact remote files may be deleted?"
+      },
+      "protected_paths": {
+        "risk": "critical",
+        "question": "Which remote paths must be preserved (explicit empty list if none)?"
+      },
+      "message": {
+        "risk": "medium",
+        "question": "What exact commit message should be used?"
+      },
+      "approve_write": {
+        "risk": "critical",
+        "question": "Do you approve deleting only the explicitly listed files?"
+      }
+    },
+    "bindings": {
+      "owner": "owner",
+      "repo": "repo",
+      "branch": "branch",
+      "message": "message"
+    },
+    "fixed": {},
+    "approval": "approve_write"
+  }
+}

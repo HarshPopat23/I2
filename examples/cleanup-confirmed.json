@@ -1,0 +1,12 @@
+{
+  "task": "clean_repository",
+  "confirmed": {
+    "owner": "example",
+    "repo": "demo",
+    "branch": "maintenance",
+    "allowed_paths": ["cache.tmp"],
+    "protected_paths": ["src", "README.md"],
+    "message": "Remove confirmed cache file",
+    "approve_write": true
+  }
+}
