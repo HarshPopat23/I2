@@ -4,6 +4,7 @@ import json
 import sys
 from .engine import CONTRACTS, analyze
 from .effects import analyze_effects
+from .discovery import DISCOVERY_SCHEMA, discover_constraints
 from .ambiguity import AMBIGUITY_SCHEMA, analyze_ambiguity
 from .clarification import plan_clarifications, plan_scope_clarifications
 from .conditional import CONTEXT_SCHEMA, analyze_conditional, context_template, validate_context
@@ -54,6 +55,9 @@ def main(argv=None):
     clarify.add_argument("--context", help="operator-provided conditional context")
     clarify_scopes = sub.add_parser("clarify-scopes", help="rank symbolic disagreement questions")
     clarify_scopes.add_argument("candidates")
+    discovery = sub.add_parser("discover", help="mine candidate unmodeled constraints from labeled contrasts")
+    discovery.add_argument("evidence")
+    sub.add_parser("discovery-schema", help="print the independent discovery evidence schema")
     check = sub.add_parser("check", help="check a proposed MCP tool call")
     check.add_argument("intent")
     check.add_argument("call")
@@ -97,6 +101,10 @@ def main(argv=None):
             result = plan_clarifications(read_json(args.intent), **options)
         elif args.command == "clarify-scopes":
             result = plan_scope_clarifications(read_json(args.candidates))
+        elif args.command == "discovery-schema":
+            result = DISCOVERY_SCHEMA
+        elif args.command == "discover":
+            result = discover_constraints(read_json(args.evidence))
         elif args.command == "parse":
             read_json(args.intent)
             result = {"status": "parsed"}
@@ -155,6 +163,8 @@ def main(argv=None):
                     "denied": 3, "blocked": 3}[result["status"]]
         if args.command == "clarify-scopes":
             return {"equivalent": 0, "ambiguous": 2, "inconclusive": 3}[result["status"]]
+        if args.command == "discover":
+            return {"no_new_candidate": 0, "findings": 2, "blocked": 3, "inconclusive": 3}[result["status"]]
         if args.command == "check":
             return 0 if result["decision"] == "allow" else 3
         return 0
