@@ -23,4 +23,4 @@ i2 = "i2.cli:main"
 include = ["i2*"]
 
 [tool.setuptools.package-data]
-i2 = ["contracts/*.json"]
+i2 = ["contracts/*.json", "benchmarks/*.json"]

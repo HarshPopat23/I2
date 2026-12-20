@@ -423,3 +423,22 @@ The sample is a **synthetic** merge-base scenario, not a live incident.
 Findings are advisory only; no constraint is installed and no action or state
 is verified. Exit codes: 0 only known contrasts, 1 invalid, 2 findings,
 3 blocked/inconclusive. See [research and evidence format](docs/constraint-discovery-research.md).
+
+### Intent coverage benchmark
+
+```sh
+i2 benchmark --stratum modeled
+i2 benchmark --stratum challenge
+i2 benchmark
+i2 benchmark-schema
+```
+
+The versioned offline corpus covers all ten GitHub tasks with 73 independently
+labeled synthetic cases. Reports include exact matches, authorization error
+rates, missing-dimension precision/recall/F1, and a deliberately weak
+tool-name-only baseline. No live tool is executed. The current implementation
+passes 67/67 modeled cases and 3/6 challenge cases; the remaining three expose
+unobserved repository-state constraints. The full benchmark therefore exits 2
+(mismatch/error), while the modeled stratum exits 0; invalid input exits 1.
+Supply a custom JSON corpus as an optional argument.
+See [research, methodology and limitations](docs/intent-benchmark-research.md).
