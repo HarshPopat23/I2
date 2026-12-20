@@ -406,3 +406,20 @@ answering. Neither command grants authority or applies answers.
 Exit codes for `clarify`: 0 covered, 1 invalid, 2 clarification needed or
 unsupported, 3 denied/blocked. For `clarify-scopes`: 0 equivalent, 1 invalid,
 2 ambiguous, 3 inconclusive. See [research and ranking semantics](docs/risk-clarification-research.md).
+
+### Previously unmodeled constraint discovery
+
+```sh
+i2 discovery-schema
+i2 discover examples/discovery-merge-base.json
+```
+
+Compare independent, intent-labeled observations of one exact call with
+complete modeled conditional facts. Detect isolated changes in open-vocabulary
+Boolean features that distinguish acceptable from unacceptable observations.
+Existing dimension names and explicit aliases are reported separately;
+confounded, indistinguishable, incomplete and mixed evidence is exposed.
+The sample is a **synthetic** merge-base scenario, not a live incident.
+Findings are advisory only; no constraint is installed and no action or state
+is verified. Exit codes: 0 only known contrasts, 1 invalid, 2 findings,
+3 blocked/inconclusive. See [research and evidence format](docs/constraint-discovery-research.md).

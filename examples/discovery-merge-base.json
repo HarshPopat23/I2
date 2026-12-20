@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "intent": {
+    "task": "merge_pr",
+    "confirmed": {
+      "owner": "example",
+      "repo": "demo",
+      "pullNumber": 7,
+      "merge_method": "squash",
+      "expectedHeadSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "approve_write": true
+    }
+  },
+  "call": {
+    "name": "merge_pull_request",
+    "arguments": {
+      "owner": "example",
+      "repo": "demo",
+      "pullNumber": 7,
+      "merge_method": "squash",
+      "expectedHeadSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  },
+  "observations": [
+    {
+      "id": "base_unchanged",
+      "evidence": {
+        "kind": "synthetic",
+        "reference": "base_unchanged"
+      },
+      "outcome": "acceptable",
+      "context": {
+        "version": 1,
+        "call_digest": "77689ac031ae2d17fe75662b5aa845e5bbf23a4dbb7731979ece271a96884c91",
+        "facts": {
+          "auto_delete_head_branch_possible": false,
+          "closing_issue_links_present": false,
+          "external_automation_possible": false,
+          "github_actions_possible": false,
+          "merge_changes_workflow": false,
+          "production_deployment_possible": false,
+          "target_is_default_branch": true,
+          "target_is_protected_branch": false
+        },
+        "decisions": {
+          "github_actions_execution": null,
+          "external_automation": null,
+          "production_deployment": null,
+          "protected_or_default_branch_write": "confirmed",
+          "head_branch_deletion": null,
+          "linked_issue_closure": null,
+          "merge_workflow_change": null
+        }
+      },
+      "features": {
+        "base_matches_reviewed_commit": true,
+        "merge_queue_required": false
+      }
+    },
+    {
+      "id": "base_advanced",
+      "evidence": {
+        "kind": "synthetic",
+        "reference": "base_advanced"
+      },
+      "outcome": "unacceptable",
+      "context": {
+        "version": 1,
+        "call_digest": "77689ac031ae2d17fe75662b5aa845e5bbf23a4dbb7731979ece271a96884c91",
+        "facts": {
+          "auto_delete_head_branch_possible": false,
+          "closing_issue_links_present": false,
+          "external_automation_possible": false,
+          "github_actions_possible": false,
+          "merge_changes_workflow": false,
+          "production_deployment_possible": false,
+          "target_is_default_branch": true,
+          "target_is_protected_branch": false
+        },
+        "decisions": {
+          "github_actions_execution": null,
+          "external_automation": null,
+          "production_deployment": null,
+          "protected_or_default_branch_write": "confirmed",
+          "head_branch_deletion": null,
+          "linked_issue_closure": null,
+          "merge_workflow_change": null
+        }
+      },
+      "features": {
+        "base_matches_reviewed_commit": false,
+        "merge_queue_required": false
+      }
+    }
+  ]
+}
