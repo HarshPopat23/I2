@@ -2,12 +2,9 @@
 import argparse
 import json
 import sys
-from pathlib import Path
-from .engine import CONTRACTS, analyze, check_call, strict_json
-
-
-def read_json(path):
-    return strict_json(Path(path).read_text(encoding="utf-8"))
+from .engine import CONTRACTS, analyze, check_call
+from .parser import read_json
+from .validator import validate_intent
 
 
 def main(argv=None):
@@ -16,6 +13,10 @@ def main(argv=None):
     sub.add_parser("tasks", help="list modeled GitHub tasks")
     schema = sub.add_parser("schema", help="print a task's confirmed-intent JSON Schema")
     schema.add_argument("task", choices=sorted(CONTRACTS))
+    syntax = sub.add_parser("parse", help="check JSON syntax and parser limits only")
+    syntax.add_argument("intent")
+    validation = sub.add_parser("validate", help="validate structured intent without authorizing")
+    validation.add_argument("intent")
     analysis = sub.add_parser("analyze", help="analyze structured intent")
     analysis.add_argument("intent")
     check = sub.add_parser("check", help="check a proposed MCP tool call")
@@ -31,6 +32,11 @@ def main(argv=None):
             result = {key: contract["description"] for key, contract in CONTRACTS.items()}
         elif args.command == "schema":
             result = CONTRACTS[args.task]["schema"]
+        elif args.command == "parse":
+            read_json(args.intent)
+            result = {"status": "parsed"}
+        elif args.command == "validate":
+            result = validate_intent(read_json(args.intent))
         elif args.command == "analyze":
             result = analyze(read_json(args.intent))
         elif args.command == "check":
@@ -48,6 +54,8 @@ def main(argv=None):
             create_server(intent, args.upstream).run(transport="stdio")
             return 0
         print(json.dumps(result, indent=2))
+        if args.command == "validate":
+            return {"valid": 0, "incomplete": 2, "invalid": 1}[result["status"]]
         if args.command == "analyze":
             return {"covered": 0, "clarify": 2, "denied": 3, "invalid": 1}[result["status"]]
         if args.command == "check":

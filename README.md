@@ -12,6 +12,8 @@ Requires Python 3.11+.
 python -m pip install -e .
 i2 tasks
 i2 schema clean_repository
+i2 parse examples/cleanup-incomplete.json
+i2 validate examples/cleanup-incomplete.json
 i2 analyze examples/cleanup-incomplete.json
 i2 analyze examples/cleanup-confirmed.json
 i2 check examples/cleanup-confirmed.json examples/delete-cache-call.json
@@ -22,6 +24,8 @@ The incomplete example returns `clarify`, including missing deletion scope, prot
 
 | Command | Exit codes |
 | --- | --- |
+| parse | 0 valid JSON syntax and limits, 1 parse/input error |
+| validate | 0 structurally valid, 1 invalid, 2 incomplete |
 | analyze | 0 covered, 1 invalid, 2 clarification required, 3 denied |
 | check | 0 modeled scope matched, 3 blocked, 1 malformed input |
 | tasks / schema | 0 success |
@@ -58,6 +62,30 @@ I2's cleanup scope is **committed remote files**, not local git worktrees. Local
 The trusted operator or host provides the file after obtaining user confirmation; an agent may supply suggestions, but they are not authority. I2 does not authenticate a human or extract structured intent from natural language. A caller who controls the confirmed file or bypasses the gateway controls the authorization boundary.
 
 Coverage is a count of valid confirmed contract dimensions over required dimensions, **not a probability of understanding the human's intent**. Unknown tasks, unexpected confirmed dimensions, missing fields, invalid values, false write approvals, unmodeled tools, extra tool arguments and argument mismatches block execution. Questions are generated from contract metadata in descending risk order.
+
+## Parser and schema validator
+
+The parser accepts one UTF-8 JSON document, rejects duplicate keys at every
+depth (including escaped spellings), malformed/trailing JSON, invalid Unicode,
+nonfinite or excessively large numbers, and resource-limit violations. Files
+are bounded at 4 MiB, nesting at 64 containers, decoded nodes at 100,000, and
+integer magnitude at 128 decimal digits. It performs no automatic correction,
+coercion or intent extraction.
+
+The shared validator checks the intent envelope and the whole task schema.
+It returns `valid`, `incomplete` (missing confirmed dimensions), or `invalid`
+(including wrong types or unknown confirmed fields), plus JSON Pointer error
+locations and codes. Unlike the JSON Schema integer type, I2 requires integer
+tokens for GitHub identifiers; `7.0`, `"7"` and `true` are not accepted.
+Suggestions never satisfy confirmed fields. A valid schema does not authorize
+execution: explicit denial, coverage and exact tool-call checks remain separate.
+
+`i2 parse` checks syntax and limits only, `i2 validate` checks structure,
+and `i2 analyze` adds intent coverage and authorization constraints.
+All three share the parser; validation, analysis and guarded calls share the
+validator. The MCP
+SDK may already have decoded wire messages; duplicate keys removed elsewhere
+cannot be detected retroactively. See [research evidence and design choices](docs/parser-validator-research.md).
 
 ## MCP integration
 
