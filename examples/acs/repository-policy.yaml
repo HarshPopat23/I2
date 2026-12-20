@@ -1,0 +1,16 @@
+agent_control_specification_version: 0.4.0-alpha.1
+policies:
+  repository:
+    type: rego
+    bundle: ./repository.rego
+    query: data.i2_repository.verdict
+intervention_points:
+  pre_tool_call:
+    policy_target: $.tool_call.args
+    tool_name_from: $.tool_call.name
+    policy:
+      id: repository
+tools:
+  delete_file:
+    type: Tool
+    id: delete_file
