@@ -28,6 +28,7 @@ The incomplete example returns `clarify`, including missing deletion scope, prot
 | validate | 0 structurally valid, 1 invalid, 2 incomplete |
 | analyze | 0 covered, 1 invalid, 2 clarification required, 3 denied |
 | check | 0 modeled scope matched, 3 blocked, 1 malformed input |
+| effects | 0 modeled call, 1 invalid input, 2 unsupported variant/tool |
 | tasks / schema | 0 success |
 | normalize / intent-schema | 0 success, 1 invalid input |
 | compile / compare | 0 completed (including differences), 1 invalid scope or unavailable solver |
@@ -50,6 +51,31 @@ Every contract requires an explicit repository owner and name. Write contracts r
 | Clean remote repository | delete_file | branch, exact allowed paths, protected paths, message, approval |
 
 I2's cleanup scope is **committed remote files**, not local git worktrees. Local untracked files, uncommitted changes, and unpublished branches are intentionally outside this MVP. Paths are literal, not globs. If allowed and protected paths overlap, the entire cleanup is denied.
+
+## GitHub tool-effect preview
+
+```sh
+i2 effects examples/delete-cache-call.json
+```
+
+The offline analyzer accepts the existing `{"name": "...", "arguments": {...}}`
+call envelope without requiring an intent document. It covers nine exact
+operation variants across all ten existing tasks (cleanup shares deletion).
+Each report contains direct effects on operation success, conditional effects
+with prerequisites and phases, unknown state, resource selectors and evidence
+IDs. A deletion, for example, may create Git tree/commit objects before a
+failed branch update; a merge may trigger a deployment or close linked issues.
+A path under `.github/workflows/` ending in YAML is flagged when updated or
+removed. Text payloads (contents, messages, titles, bodies) are not echoed.
+
+The existing `check` CLI and `guarded_github_call` MCP result include the same
+prospective report under `effects`, even for denied calls. No authorization
+decision or forwarding behavior changes. A modeled report is not proof of
+authorization, execution, or safety; unknown or unsupported effects are not
+treated as absent. No repository or external system is queried. Source
+versions and downstream settings are not verified at runtime.
+
+See [primary-source evidence and limitations](docs/tool-effect-research.md).
 
 ## Intent format and trust boundary
 
