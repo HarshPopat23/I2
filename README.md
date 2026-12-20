@@ -29,6 +29,8 @@ The incomplete example returns `clarify`, including missing deletion scope, prot
 | analyze | 0 covered, 1 invalid, 2 clarification required, 3 denied |
 | check | 0 modeled scope matched, 3 blocked, 1 malformed input |
 | effects | 0 modeled call, 1 invalid input, 2 unsupported variant/tool |
+| conditional | 0 modeled conditions covered, 1 invalid, 2 clarify/unsupported, 3 denied |
+| conditional-context / conditional-schema | 0 success, 1 invalid/unsupported input |
 | tasks / schema | 0 success |
 | normalize / intent-schema | 0 success, 1 invalid input |
 | compile / compare | 0 completed (including differences), 1 invalid scope or unavailable solver |
@@ -76,6 +78,61 @@ treated as absent. No repository or external system is queried. Source
 versions and downstream settings are not verified at runtime.
 
 See [primary-source evidence and limitations](docs/tool-effect-research.md).
+
+## Conditional intent coverage
+
+The effect preview identifies possible consequences. Conditional coverage
+determines which **additional intent decisions** are relevant for a specific
+proposal given an operator-provided repository/context snapshot. It is a
+separate, optional layer over existing intent coverage, not a replacement.
+
+```sh
+i2 conditional examples/delete-cache-call.json
+i2 conditional-schema
+i2 conditional-context examples/delete-cache-call.json > conditional-context.json
+i2 conditional examples/delete-cache-call.json --context conditional-context.json
+```
+
+The generated context is bound to the exact call (including payload) and has
+only null facts and null decisions. A trusted operator must establish each
+relevant fact and record the user's confirmation or veto. Facts are boolean
+or null (unknown); absent facts are also unknown. Decisions are
+`"confirmed"`, `"denied"`, or null. Never populate false merely because a
+repository setting could not be retrieved, and never mark a decision confirmed
+on the agent's suggestion. For instance, a deletion on a protected branch
+requires a separate branch-write confirmation; a workflow-file deletion also
+requires explicit workflow-change confirmation even when no state is supplied.
+
+| Requirement state | Meaning |
+| --- | --- |
+| covered | Known applicable and explicitly confirmed |
+| missing | Known applicable and no confirmation |
+| unknown | Applicability unresolved, even if confirmed |
+| denied | Explicit veto of known or possibly applicable consequence |
+| not_applicable | Condition evaluated false |
+
+Report counts describe modeled dimensions, not a confidence score. All
+relevant requirements are collected, including multiple requirements for the
+same effect. Compound conditions use three-valued AND/OR; a decisive known
+false/true can resolve the predicate without guessing other facts.
+
+After the operator resolves the template, opt in to enforcement:
+
+```sh
+i2 check examples/cleanup-confirmed.json examples/delete-cache-call.json --conditional-context conditional-context.json
+i2 serve --intent examples/cleanup-confirmed.json --conditional-context conditional-context.json
+```
+
+In this mode `check` and `guarded_github_call` include
+`conditional_coverage` and block unless it is covered **and** all existing
+authorization gates pass. Without this flag, behavior is unchanged.
+The server snapshots the operator context on startup; call arguments cannot
+override it. A template is for one exact call, so a different cleanup path
+requires its own context/session. Keep context files in trusted storage; the
+digest binds call input, not human identity, repository state, or freshness.
+No live GitHub state or downstream configuration is fetched, and facts may
+be stale. This is not a substitute for upstream protections and trusted
+review. See [research, decision table, and limits](docs/conditional-coverage-research.md).
 
 ## Intent format and trust boundary
 
