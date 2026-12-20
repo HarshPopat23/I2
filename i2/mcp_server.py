@@ -19,6 +19,11 @@ def create_server(intent, upstream=None, *, guards=(), conditional_context=None)
     # Snapshot operator-provided configuration; remote calls cannot update it.
     trusted = deepcopy(intent)
     context = deepcopy(conditional_context)
+    guards = tuple(guards)
+    provenance = [guard for name, guard in guards if name == "provenance"]
+    if provenance and (len(provenance) != 1 or any(name == "approval" for name, _ in guards)
+                       or not provenance[0].matches_configuration(trusted, context)):
+        raise ValueError("Invalid gateway provenance configuration")
     command = tuple(upstream or ())
     server = FastMCP("i2-intent-coverage")
     attempted_writes = set()
@@ -76,6 +81,17 @@ def create_server(intent, upstream=None, *, guards=(), conditional_context=None)
                         for guard_name, guard in guards:
                             if guard_name == "approval" and not guard.current():
                                 return {**result, "decision": "block", "reason": "approval_denied"}
+                        # Durable provenance claims are consumed only after all
+                        # native, policy, and upstream schema checks succeed.
+                        for guard_name, guard in guards:
+                            if guard_name != "provenance":
+                                continue
+                            try:
+                                reserved = guard.reserve(name, arguments)
+                            except Exception:
+                                reserved = False
+                            if reserved is not True:
+                                return {**result, "decision": "block", "reason": "provenance_reservation_denied"}
                         if write:
                             attempted_writes.add(key)
                         # Once dispatched, a transport failure does not prove the write failed.
