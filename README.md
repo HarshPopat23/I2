@@ -385,3 +385,24 @@ python -m unittest discover -v
 ```
 
 The suite validates all ten schemas, removes each required field individually, challenges every modeled tool with argument mutations, exercises the CLI examples, and connects real MCP SDK clients to local mock servers. It does not require GitHub credentials.
+
+### Advanced risk-based clarification
+
+```sh
+i2 clarify examples/cleanup-incomplete.json
+i2 clarify examples/cleanup-confirmed.json --call examples/delete-cache-call.json
+i2 clarify-scopes examples/ambiguity-cleanup.json
+```
+
+The offline planner defers write approval until base scope is specified,
+asks each shared conditional fact once, compares yes/no applicability
+outcomes, and ranks questions by severity and resolution potential.
+With a matching exact call, use `--context` to re-plan from operator-supplied
+facts. Unknown answers never count as coverage. Scope questions rank verified
+symbolic disagreement witnesses by possible/known severity and candidate
+separation; payloads are omitted and must be reviewed locally before
+answering. Neither command grants authority or applies answers.
+
+Exit codes for `clarify`: 0 covered, 1 invalid, 2 clarification needed or
+unsupported, 3 denied/blocked. For `clarify-scopes`: 0 equivalent, 1 invalid,
+2 ambiguous, 3 inconclusive. See [research and ranking semantics](docs/risk-clarification-research.md).
