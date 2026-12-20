@@ -1,6 +1,7 @@
 """Deterministic coverage and exact argument comparison (no intent inference)."""
 from .parser import ParseError, check_json_value, parse_json as strict_json
 from .validator import CONTRACTS, load_contracts, validate_intent
+from .intent import is_versioned, project_intent
 
 RISK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
@@ -20,21 +21,32 @@ def analyze(intent):
         result["invalid"].append(f'{issue["code"]}: {issue["path"] or "/"}')
     if task is None or not validation["required"]:
         return result
+    states = validation.get("constraint_states", {})
+    is_versioned_intent = is_versioned(intent)
+    if is_versioned_intent:
+        result["constraint_states"] = states
+        intent = project_intent(intent) if not result["invalid"] else {"task": task}
     confirmed, suggested = intent.get("confirmed", {}), intent.get("suggested", {})
     contract = CONTRACTS[task]
     invalid_fields = {issue.get("field") for issue in validation["issues"]}
     for key in validation["required"]:
         dimension = contract["dimensions"][key]
-        if key in validation["missing"]:
+        if states.get(key) == "denied":
+            continue  # An explicit veto is not an invitation to override it.
+        if key in invalid_fields and is_versioned_intent:
+            result["clarifications"].append({"dimension": key, **dimension, "reason": "invalid"})
+        elif key in validation["missing"]:
             result["clarifications"].append({"dimension": key, **dimension,
-                "reason": "unconfirmed_suggestion" if key in suggested else "missing"})
+                "reason": ("conflicting" if states.get(key) == "conflicting" else
+                           "unconfirmed_suggestion" if states.get(key) == "suggested" or key in suggested
+                           else "missing")})
         elif key in invalid_fields:
             result["clarifications"].append({"dimension": key, **dimension, "reason": "invalid"})
     result["clarifications"].sort(key=lambda item: (RISK[item["risk"]], item["dimension"]))
     result["coverage"]["confirmed"] = len(result["covered"])
     if result["invalid"]:
         return result
-    if contract.get("approval") and confirmed.get(contract["approval"]) is False:
+    if "denied" in states.values() or (contract.get("approval") and confirmed.get(contract["approval"]) is False):
         result["status"] = "denied"
     elif result["missing"]:
         result["status"] = "clarify"
@@ -63,6 +75,7 @@ def check_call(intent, tool, arguments):
     result = {"decision": "block", "reason": coverage["status"], "coverage": coverage}
     if coverage["status"] != "covered":
         return result
+    intent = project_intent(intent)
     contract = CONTRACTS[intent["task"]]
     if type(tool) is not str or tool != contract["tool"] or type(arguments) is not dict:
         result["reason"] = "unsupported_tool_or_arguments"

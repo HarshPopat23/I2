@@ -29,6 +29,7 @@ The incomplete example returns `clarify`, including missing deletion scope, prot
 | analyze | 0 covered, 1 invalid, 2 clarification required, 3 denied |
 | check | 0 modeled scope matched, 3 blocked, 1 malformed input |
 | tasks / schema | 0 success |
+| normalize / intent-schema | 0 success, 1 invalid input |
 | compile / compare | 0 completed (including differences), 1 invalid scope or unavailable solver |
 
 ## Ten contracts
@@ -63,6 +64,74 @@ I2's cleanup scope is **committed remote files**, not local git worktrees. Local
 The trusted operator or host provides the file after obtaining user confirmation; an agent may supply suggestions, but they are not authority. I2 does not authenticate a human or extract structured intent from natural language. A caller who controls the confirmed file or bypasses the gateway controls the authorization boundary.
 
 Coverage is a count of valid confirmed contract dimensions over required dimensions, **not a probability of understanding the human's intent**. Unknown tasks, unexpected confirmed dimensions, missing fields, invalid values, false write approvals, unmodeled tools, extra tool arguments and argument mismatches block execution. Questions are generated from contract metadata in descending risk order.
+
+### Versioned canonical claims
+
+Legacy `confirmed` / `suggested` documents remain accepted. The optional
+version 1 format represents each modeled dimension as a list of typed claims:
+
+```json
+{
+  "version": 1,
+  "task": "review_pr",
+  "constraints": {
+    "pullNumber": [
+      {"state": "confirmed", "value": 7, "provenance": {"source": "operator", "reference": "request-1"}},
+      {"state": "confirmed", "value": 9, "provenance": {"source": "operator", "reference": "request-2"}}
+    ]
+  }
+}
+```
+
+| Resolved state | Meaning |
+| --- | --- |
+| confirmed | Exactly one distinct confirmed JSON value and no veto. |
+| denied | Explicit dimension veto (or a confirmed false write approval). |
+| suggested | Only proposals are available; never authority. |
+| unknown | No confirmed value, veto or proposal. |
+| conflicting | Distinct confirmed values or a confirmation and veto coexist. No winner is selected. |
+
+Input claims use `confirmed` and `suggested` with a value, or `denied` and
+`unknown` without a value. Every claim has a `provenance.source` (operator,
+agent, legacy, unspecified) and optional bounded reference. Only operator or
+legacy-labelled claims can provide confirmations or vetoes; these labels
+are metadata, not authentication. Distinct references are retained.
+A veto blocks the dimension as a whole: it does not subtract a value or list
+element. A suggestion or unknown observation cannot override a confirmation.
+Unlike a conflict, a veto is not a request for clarification.
+
+All confirmed values are checked against their existing task dimension schema,
+including values in conflicts; the resolved projection is checked against the
+whole task schema. Wrong types, malformed claims and unexpected authoritative
+dimensions are invalid (a malformed confirmed value reports the derived
+state `invalid`). Claim errors use input JSON Pointers; whole-object errors
+use a `/projection` prefix. Extra suggestion-only dimensions are reported but
+cannot contribute to coverage. A conflict is derived, never a claim state.
+For canonical input, `validate` and `analyze` report resolved states without
+echoing claim values or source references. An incomplete or conflicting
+intent cannot compile or execute.
+
+```sh
+i2 intent-schema
+i2 normalize examples/cleanup-confirmed.json
+i2 analyze examples/review-conflicting.json
+```
+
+`normalize` emits a deterministic, round-trippable JSON document, filling
+missing dimensions with unknown claims and retaining distinct provenance
+records. Legacy claims use source `legacy` rather than fabricated identity.
+Exact duplicate records are collapsed; order of claims and object keys does
+not decide authorization. Array value order remains significant.
+The envelope schema describes claim structure; the task schemas and validator
+enforce task-specific values and authority constraints.
+
+Keep the original signed intent file unchanged; normalization changes the
+document digest even if its authorized scope is equivalent. New signed
+canonical documents work with existing approval verification. Normalized
+documents may contain sensitive arguments and references; store them in
+trusted configuration. No authorization is inferred from natural language.
+
+[Research evidence and remaining limitations](docs/canonical-intent-research.md).
 
 ## Parser and schema validator
 
