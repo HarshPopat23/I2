@@ -4,6 +4,7 @@ import json
 import sys
 from .engine import CONTRACTS, analyze
 from .effects import analyze_effects
+from .ambiguity import AMBIGUITY_SCHEMA, analyze_ambiguity
 from .conditional import CONTEXT_SCHEMA, analyze_conditional, context_template, validate_context
 from .integrations import build_guards, guarded_check
 from .policy import compile_cedar, compare_scopes
@@ -43,6 +44,9 @@ def main(argv=None):
     template = sub.add_parser("conditional-context", help="emit an unconfirmed exact-call context template")
     template.add_argument("call")
     sub.add_parser("conditional-schema", help="print the conditional context JSON Schema")
+    ambiguity = sub.add_parser("ambiguity", help="compare hypothetical non-enumerated GitHub request scopes")
+    ambiguity.add_argument("candidates")
+    sub.add_parser("ambiguity-schema", help="print hypothetical scope JSON Schema")
     check = sub.add_parser("check", help="check a proposed MCP tool call")
     check.add_argument("intent")
     check.add_argument("call")
@@ -73,6 +77,10 @@ def main(argv=None):
             result = normalize_intent(read_json(args.intent))
         elif args.command == "conditional-schema":
             result = CONTEXT_SCHEMA
+        elif args.command == "ambiguity-schema":
+            result = AMBIGUITY_SCHEMA
+        elif args.command == "ambiguity":
+            result = analyze_ambiguity(read_json(args.candidates))
         elif args.command == "parse":
             read_json(args.intent)
             result = {"status": "parsed"}
@@ -124,6 +132,8 @@ def main(argv=None):
             return {"modeled": 0, "invalid": 1, "unsupported": 2}[result["status"]]
         if args.command == "conditional":
             return {"covered": 0, "invalid": 1, "clarify": 2, "unsupported": 2, "denied": 3}[result["status"]]
+        if args.command == "ambiguity":
+            return {"equivalent": 0, "ambiguous": 2, "inconclusive": 3}[result["status"]]
         if args.command == "check":
             return 0 if result["decision"] == "allow" else 3
         return 0

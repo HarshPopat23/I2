@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "candidates": [
+    {
+      "id": "cache_only",
+      "allow": [
+        {
+          "operation": "delete_file",
+          "where": {
+            "owner": {"eq": "example"},
+            "repo": {"eq": "demo"},
+            "branch": {"eq": "maintenance"},
+            "path": {"subtree": "cache"},
+            "message": {"eq": "Clean"}
+          }
+        }
+      ],
+      "deny": []
+    },
+    {
+      "id": "all_except_source",
+      "allow": [
+        {
+          "operation": "delete_file",
+          "where": {
+            "owner": {"eq": "example"},
+            "repo": {"eq": "demo"},
+            "branch": {"eq": "maintenance"},
+            "path": {"any": true},
+            "message": {"eq": "Clean"}
+          }
+        }
+      ],
+      "deny": [
+        {
+          "operation": "delete_file",
+          "where": {
+            "owner": {"eq": "example"},
+            "repo": {"eq": "demo"},
+            "branch": {"eq": "maintenance"},
+            "path": {"subtree": "src"},
+            "message": {"eq": "Clean"}
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -31,6 +31,8 @@ The incomplete example returns `clarify`, including missing deletion scope, prot
 | effects | 0 modeled call, 1 invalid input, 2 unsupported variant/tool |
 | conditional | 0 modeled conditions covered, 1 invalid, 2 clarify/unsupported, 3 denied |
 | conditional-context / conditional-schema | 0 success, 1 invalid/unsupported input |
+| ambiguity | 0 equivalent in modeled domain, 1 invalid/unsupported input, 2 ambiguity found, 3 inconclusive |
+| ambiguity-schema | 0 success |
 | tasks / schema | 0 success |
 | normalize / intent-schema | 0 success, 1 invalid input |
 | compile / compare | 0 completed (including differences), 1 invalid scope or unavailable solver |
@@ -133,6 +135,42 @@ digest binds call input, not human identity, repository state, or freshness.
 No live GitHub state or downstream configuration is fetched, and facts may
 be stale. This is not a substitute for upstream protections and trusted
 review. See [research, decision table, and limits](docs/conditional-coverage-research.md).
+
+## Symbolic ambiguity detection
+
+The existing `compare` command compares finite **confirmed** call scopes.
+The new offline `ambiguity` command compares two to four **hypothetical**
+candidate interpretations over non-enumerated GitHub argument domains:
+
+```sh
+python -m pip install -e ".[solver]"
+i2 ambiguity-schema
+i2 ambiguity examples/ambiguity-cleanup.json
+```
+
+For example, one interpretation of cleanup may permit only the `cache`
+subtree; another may permit any path except `src`. Z3 searches for a concrete
+call one candidate permits and another denies. The report attaches the
+existing prospective GitHub effects and separately searches workflow YAML
+paths so ordinary file differences cannot hide a workflow-specific one.
+
+Candidate scopes are versioned documents with named `allow` and `deny`
+clause lists. Each clause names a modeled operation and explicitly specifies
+every non-fixed argument with `eq`, `one_of`, `any`, `prefix`,
+`subtree` (path root or descendant), or `range`, as appropriate to its
+type. Deny overrides allow. Free-text payloads must be exact literals or
+literal lists. Fixed GitHub tool variants are never user-overridable.
+
+The profile supports resource strings up to 256 ASCII characters, I2's
+parser-bounded positive integers, and supplied text literals up to 4096 UTF-8
+bytes. It is symbolic, not a list of enumerated calls or an unrestricted
+proof of all GitHub requests. A solver timeout or invalid witness is
+inconclusive, not equivalence; an ambiguity report may have incomplete
+queries. The analyzer does not fetch resources, determine human intent,
+authorize or execute any request. Witnesses can include supplied sensitive
+payloads, so treat output as trusted data.
+
+See [symbolic analysis research, grammar and limitations](docs/symbolic-ambiguity-research.md).
 
 ## Intent format and trust boundary
 
