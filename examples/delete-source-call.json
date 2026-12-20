@@ -1,0 +1,10 @@
+{
+  "name": "delete_file",
+  "arguments": {
+    "owner": "example",
+    "repo": "demo",
+    "branch": "maintenance",
+    "path": "src/app.py",
+    "message": "Remove confirmed cache file"
+  }
+}

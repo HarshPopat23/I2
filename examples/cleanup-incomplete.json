@@ -1,0 +1,5 @@
+{
+  "task": "clean_repository",
+  "confirmed": {"owner": "example", "repo": "demo", "branch": "maintenance"},
+  "suggested": {"allowed_paths": ["cache.tmp"], "approve_write": true}
+}

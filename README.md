@@ -1,1 +1,103 @@
-# I2
+# I2 — Intent Coverage Analyzer
+
+I2 is a GitHub-only MVP for detecting missing user-intent constraints before an AI agent calls a tool. It uses independently authored task contracts instead of trusting a model to enumerate all interpretations of a request.
+
+A request like "clean my repository" does not specify what may be deleted or what must be preserved. An agent might infer a cleanup action without asking. I2 compares **confirmed** fields against a contract, reports missing dimensions, ranks clarification questions by risk, and blocks tool calls outside the exact confirmed scope.
+
+## Quick start
+
+Requires Python 3.11+.
+
+```sh
+python -m pip install -e .
+i2 tasks
+i2 schema clean_repository
+i2 analyze examples/cleanup-incomplete.json
+i2 analyze examples/cleanup-confirmed.json
+i2 check examples/cleanup-confirmed.json examples/delete-cache-call.json
+i2 check examples/cleanup-confirmed.json examples/delete-source-call.json
+```
+
+The incomplete example returns `clarify`, including missing deletion scope, protected paths and authorization. Agent suggestions are never counted as confirmed. The approved cache deletion returns `allow`; deleting the source file returns `block`. None of these commands executes a GitHub operation.
+
+| Command | Exit codes |
+| --- | --- |
+| analyze | 0 covered, 1 invalid, 2 clarification required, 3 denied |
+| check | 0 modeled scope matched, 3 blocked, 1 malformed input |
+| tasks / schema | 0 success |
+
+## Ten contracts
+
+Every contract requires an explicit repository owner and name. Write contracts require explicit affirmative approval. The independently inspectable [contract catalog](i2/contracts/github.json) contains Draft 2020-12 JSON Schemas for confirmed intent, risk tags, questions and allowed MCP argument mappings.
+
+| Task | GitHub MCP tool | Additional modeled dimensions |
+| --- | --- | --- |
+| Read path | get_file_contents | path, branch ref |
+| Review PR (read diff only) | pull_request_read | PR number |
+| Create issue | issue_write | title, body, approval |
+| Comment on issue/PR | add_issue_comment | number, exact body, approval |
+| Close issue | issue_write | number, state reason, approval |
+| Create branch | create_branch | exact branch, base branch, approval |
+| Update existing file | create_or_update_file | branch, path, existing blob SHA, exact content, message, approval |
+| Delete file | delete_file | branch, path, message, approval |
+| Merge PR | merge_pull_request | PR number, strategy, expected head SHA, approval |
+| Clean remote repository | delete_file | branch, exact allowed paths, protected paths, message, approval |
+
+I2's cleanup scope is **committed remote files**, not local git worktrees. Local untracked files, uncommitted changes, and unpublished branches are intentionally outside this MVP. Paths are literal, not globs. If allowed and protected paths overlap, the entire cleanup is denied.
+
+## Intent format and trust boundary
+
+```json
+{
+  "task": "review_pr",
+  "confirmed": {"owner": "example", "repo": "demo", "pullNumber": 7},
+  "suggested": {"merge": true}
+}
+```
+
+The trusted operator or host provides the file after obtaining user confirmation; an agent may supply suggestions, but they are not authority. I2 does not authenticate a human or extract structured intent from natural language. A caller who controls the confirmed file or bypasses the gateway controls the authorization boundary.
+
+Coverage is a count of valid confirmed contract dimensions over required dimensions, **not a probability of understanding the human's intent**. Unknown tasks, unexpected confirmed dimensions, missing fields, invalid values, false write approvals, unmodeled tools, extra tool arguments and argument mismatches block execution. Questions are generated from contract metadata in descending risk order.
+
+## MCP integration
+
+I2 uses the official Python MCP SDK to expose two stdio tools:
+
+- `intent_coverage`: return coverage and clarification questions for the operator's intent snapshot.
+- `guarded_github_call`: accept a proposed GitHub tool name and arguments, validate against the snapshot, and optionally forward to a trusted upstream stdio server.
+
+By default the gateway **does not forward any calls**:
+
+```sh
+i2 serve --intent examples/cleanup-confirmed.json
+```
+
+For a real integration, copy a confirmed intent file outside the agent's writable scope and configure a trusted local GitHub MCP server binary. Example MCP host configuration (adjust absolute paths):
+
+```json
+{
+  "mcpServers": {
+    "i2": {
+      "command": "i2",
+      "args": ["serve", "--intent", "/trusted/intent.json",
+               "--upstream", "/trusted/github-mcp-server", "stdio"]
+    }
+  }
+}
+```
+
+Configure the upstream credentials in the trusted environment; do not embed a token in intent files. The gateway forwards only the GitHub-specific environment variables `GITHUB_PERSONAL_ACCESS_TOKEN` and `GITHUB_HOST` in addition to the SDK's default environment. The configured upstream executable is trusted and receives those credentials. Do not expose the raw GitHub server or other write paths to the agent. No live mutation is attempted by the regression tests.
+
+The gateway checks the actual upstream tool input schema before dispatch; schema mismatch or unknown tool blocks. It returns an explicit execution status separate from the authorization decision. A dispatched write is never automatically retried and the same exact write is blocked for the remainder of that gateway process. Restarting it resets the in-memory replay guard. Upstream errors may occur after a side effect; inspect the repository before retrying.
+
+## Design basis and limitations
+
+See [research and design notes](docs/design.md). This project does not claim to solve arbitrary human intention, verify downstream server semantics, guarantee code safety, prove current GitHub state, or prevent bypass through unrelated credentials. Tool schemas can change without changing meanings, or meanings can change without schemas changing. A live upstream contract mismatch is blocked, not automatically translated. Branch protection, least-privilege credentials, and separate trusted review remain necessary. For example, GitHub's path read tool may return a directory when the approved path resolves to a directory; this MVP does not independently verify the resource type or data-flow boundaries.
+
+## Tests
+
+```sh
+python -m unittest discover -v
+```
+
+The suite validates all ten schemas, removes each required field individually, challenges every modeled tool with argument mutations, exercises the CLI examples, and connects real MCP SDK clients to local mock servers. It does not require GitHub credentials.
